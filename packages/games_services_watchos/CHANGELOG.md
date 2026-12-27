@@ -1,3 +1,15 @@
+## 0.2.2
+
+* Works with `games_services` 5.4. That release adds an `ignoreImages`
+  parameter to `signIn` and `loadLeaderboardScores`, and an app that
+  resolved it did not compile with 0.2.1. The parameter changes nothing on
+  the wrist, where neither the player nor a leaderboard row carries an
+  image. `games_services` 5.3.0 works as before.
+* The friends calls that 5.4.0 adds keep the interface's
+  `UnimplementedError`. The README's "Not supported on watchOS" table and the
+  PORTING_REPORT's interface list cover 5.4.0.
+* Tests: a case for every public member of the 5.4.0 interface.
+
 ## 0.2.1
 
 * Example: `games_services`' own example app, unchanged, with its logo and

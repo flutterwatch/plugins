@@ -164,10 +164,13 @@ class GamesServicesWatchos extends GamesServicesPlatform {
   /// answer. (On iOS it completes at once with "Player already
   /// authenticated", before the answer is known.)
   ///
+  /// [ignoreImages] changes nothing on the wrist: the [player] stream never
+  /// carries an icon image, so there is none to skip.
+  ///
   /// Version 0.1.0 completed with null on success and with the message on
   /// failure, as `games_services` 4.x did.
   @override
-  Future<String?> signIn() async {
+  Future<String?> signIn({bool ignoreImages = false}) async {
     try {
       return await _signIn();
     } finally {
@@ -264,7 +267,8 @@ class GamesServicesWatchos extends GamesServicesPlatform {
   /// on every platform.
   ///
   /// The parameter list is the interface's exactly, `String` types and
-  /// defaults included.
+  /// defaults included. [ignoreImages] changes nothing on the wrist: a row's
+  /// `iconImage` is always null.
   @override
   Future<String?> loadLeaderboardScores({
     String iOSLeaderboardID = '',
@@ -274,6 +278,7 @@ class GamesServicesWatchos extends GamesServicesPlatform {
     required TimeScope timeScope,
     required int maxResults,
     bool forceRefresh = false,
+    bool ignoreImages = false,
   }) async {
     if (iOSLeaderboardID.isEmpty || !_native.available) return null;
     final List<GcEntry>? entries;
