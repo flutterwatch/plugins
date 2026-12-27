@@ -3,8 +3,8 @@
 // found in the LICENSE file.
 //
 // Host tests over fake bindings: no FFI, no GameKit. Every public member of
-// games_services_platform_interface 5.3.0 has a case here. The members this
-// package implements are checked against games_services 5.3.0 itself, its
+// games_services_platform_interface 5.4.0 has a case here. The members this
+// package implements are checked against games_services 5.4 itself, its
 // models and the decoders its app-facing classes run on what this package
 // returns; every other member must keep the interface's default.
 
@@ -168,28 +168,13 @@ const GcEntry _first = GcEntry(
 );
 const GcEntry _mine = GcEntry(rank: 2, score: 250, player: 'Me', isLocal: true);
 
-/// Expects [call] to return a future that fails with an
-/// [UnimplementedError], which is what the interface's `async` defaults do;
-/// calling the member must not throw by itself.
-Future<void> _expectFailsUnimplemented(
-  Future<Object?> Function() call,
-) async {
-  Future<Object?>? result;
-  expect(() => result = call(), returnsNormally);
-  await expectLater(result, throwsUnimplementedError);
-}
-
-/// Expects [call] itself to throw an [UnimplementedError], which is what the
-/// interface's non-`async` defaults do.
-void _expectThrowsUnimplemented(Object? Function() call) {
-  Object? error;
-  try {
-    call();
-  } catch (e) {
-    error = e;
-  }
-  expect(error, isUnimplementedError);
-}
+/// Expects an app that awaits [call] to get an [UnimplementedError].
+///
+/// Some of the interface's defaults throw when they are called, others return
+/// a future that fails, and 5.4.0 moved many from the second kind to the
+/// first. Which one a member is belongs to the interface; `await` meets both.
+Future<void> _expectFailsUnimplemented(Future<Object?> Function() call) =>
+    expectLater(Future<Object?>.sync(call), throwsUnimplementedError);
 
 /// A [PlatformException] with [code], and with [message] when it is given.
 Matcher _platformException(String code, {String? message}) {
@@ -221,7 +206,7 @@ void main() {
 
   // games_services 5.x answers on iOS with a message on success and a
   // PlatformException on failure; these hold the watch to the same answers,
-  // through 5.3.0's own GameAuth and Leaderboards where an app would call.
+  // through its own GameAuth and Leaderboards where an app would call.
   group('signIn', () {
     test('answers "Player authenticated successfully" when it signs in',
         () async {
@@ -239,6 +224,20 @@ void main() {
       GamesServicesWatchos.registerWith();
       expect(await GameAuth.signIn(), 'Player already authenticated');
       expect(fake.signIns, 0, reason: 'nothing to ask GameKit');
+    });
+
+    test('answers the same with ignoreImages', () async {
+      final fake = _FakeBindings(signedIn: false);
+      GamesServicesWatchos.bindingsOverride = fake;
+      GamesServicesWatchos.registerWith();
+      expect(
+        await GameAuth.signIn(ignoreImages: true),
+        'Player authenticated successfully',
+      );
+      expect(fake.signIns, 1);
+      final PlayerData? player = await GameAuth.player.first;
+      expect(player!.displayName, 'Me');
+      expect(player.iconImage, isNull);
     });
 
     test('fails with failed_to_authenticate and GameKit\'s message', () async {
@@ -450,7 +449,7 @@ void main() {
   });
 
   group('loadLeaderboardScores', () {
-    test('returns rows that games_services 5.3.0 decodes', () async {
+    test('returns rows that games_services decodes', () async {
       GamesServicesWatchos.bindingsOverride = _FakeBindings(
         entries: const <GcEntry>[_first, _mine],
       );
@@ -499,6 +498,35 @@ void main() {
       expect(fake.lastCount, 1);
       expect(rows, isNotNull);
       expect(rows!.single.scoreHolder.displayName, 'Gardener');
+    });
+
+    test('returns the same rows with ignoreImages', () async {
+      GamesServicesWatchos.bindingsOverride = _FakeBindings(
+        entries: const <GcEntry>[_first, _mine],
+      );
+      GamesServicesWatchos.registerWith();
+      Future<String?> load({required bool ignoreImages}) =>
+          GamesServicesPlatform.instance.loadLeaderboardScores(
+            iOSLeaderboardID: 'board.id',
+            scope: PlayerScope.global,
+            timeScope: TimeScope.allTime,
+            maxResults: 10,
+            ignoreImages: ignoreImages,
+          );
+      final String? raw = await load(ignoreImages: true);
+      expect(raw, isNotNull);
+      expect(raw, await load(ignoreImages: false));
+
+      final List<LeaderboardScoreData>? rows =
+          await Leaderboards.loadLeaderboardScores(
+        iOSLeaderboardID: 'board.id',
+        scope: PlayerScope.global,
+        timeScope: TimeScope.allTime,
+        maxResults: 10,
+        ignoreImages: true,
+      );
+      expect(rows, hasLength(2));
+      expect(rows!.first.scoreHolder.iconImage, isNull);
     });
 
     test('a failed read is null, an empty leaderboard is an empty list',
@@ -800,8 +828,8 @@ void main() {
     });
   });
 
-  // The rest of the 5.3.0 interface, one case per member, each called with
-  // the parameters 5.3.0 gives it.
+  // The rest of the 5.4.0 interface, one case per member, each called with
+  // the parameters 5.4.0 gives it.
   group('keeps the interface default', () {
     late GamesServicesWatchos plugin;
     final Achievement achievement = Achievement(
@@ -876,8 +904,8 @@ void main() {
       );
     });
 
-    test('getAuthCode', () {
-      _expectThrowsUnimplemented(
+    test('getAuthCode', () async {
+      await _expectFailsUnimplemented(
         () => plugin.getAuthCode('client.id', forceRefreshToken: true),
       );
     });
@@ -932,6 +960,38 @@ void main() {
       await _expectFailsUnimplemented(
         () => plugin.fetchIdentityVerificationSignature(),
       );
+    });
+
+    test('showFriendsList', () async {
+      await _expectFailsUnimplemented(() => plugin.showFriendsList());
+    });
+
+    test('friendsAccess', () async {
+      await _expectFailsUnimplemented(() => plugin.friendsAccess);
+    });
+
+    test('loadFriends', () async {
+      await _expectFailsUnimplemented(
+        () => plugin.loadFriends(pageSize: 25, forceRefresh: true),
+      );
+    });
+
+    test('viewPlayerProfile', () async {
+      await _expectFailsUnimplemented(
+        () => plugin.viewPlayerProfile(
+          playerID: 'player.id',
+          playerInGameName: 'Gardener',
+          localInGameName: 'Me',
+        ),
+      );
+    });
+
+    test('searchForPlayer', () async {
+      await _expectFailsUnimplemented(() => plugin.searchForPlayer());
+    });
+
+    test('sendFriendRequest', () async {
+      await _expectFailsUnimplemented(() => plugin.sendFriendRequest());
     });
   });
 }

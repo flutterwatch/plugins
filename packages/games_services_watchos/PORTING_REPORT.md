@@ -47,6 +47,9 @@ surface are overridden; everything else keeps the interface's
 | `setSteps`, `getAuthCode`, `showSavedGames` | unsupported | Android only |
 | `saveGame`, `loadGame`, `deleteGame`, `getSavedGames` | unsupported | `GKSavedGame` is not on watchOS |
 | `getPlayerScoreObject`, `loadPreviousOccurrence`, `getPlayerHiResImage`, `fetchIdentityVerificationSignature` | unsupported | not implemented |
+| `showFriendsList`, `viewPlayerProfile`, `sendFriendRequest` | unsupported | `GKAccessPoint`, `GKGameCenterViewController` and the friend request screen are not on watchOS |
+| `friendsAccess`, `loadFriends` | unsupported | not implemented |
+| `searchForPlayer` | unsupported | Android only |
 
 ## watchOS API differences that shaped the implementation
 
@@ -117,18 +120,18 @@ offering a leaderboard UI on watchOS.
 
 ## Interface coverage
 
-Every public member of `games_services_platform_interface` 5.3.0
+Every public member of `games_services_platform_interface` 5.4.0
 (`GamesServicesPlatform`), audited by hand against this package's code. The
 static `instance` is set by `registerWith()`. ✅ implemented · ◐ implemented
-with a limit · ✗ throws or fails on watchOS. The README's "Not supported on
-watchOS" table lists the ✗ rows. `test/games_services_watchos_test.dart` has
-a case for each member.
+with a limit · ✗ throws or fails on watchOS, whichever the interface's default
+does. The README's "Not supported on watchOS" table lists the ✗ rows.
+`test/games_services_watchos_test.dart` has a case for each member.
 
 | Member | watchOS |
 |---|---|
-| `signIn` | ✅ `GKLocalPlayer.authenticateHandler`; completes with iOS's messages and fails with a `PlatformException` (`failed_to_authenticate`, `sign_in_unavailable`), as `games_services` 5.x does on iOS |
+| `signIn` | ✅ `GKLocalPlayer.authenticateHandler`; completes with iOS's messages and fails with a `PlatformException` (`failed_to_authenticate`, `sign_in_unavailable`), as `games_services` 5.x does on iOS; `ignoreImages` changes nothing, since `player` carries no image |
 | `submitScore` | ◐ `GKLeaderboard.submitScore`; completes with "Success" and fails with a `PlatformException` (`failed_to_send_score`), as on iOS, though never with iOS's `leaderboard_not_found`; `Score.token` is ignored (context 0, where iOS sends the token) |
-| `loadLeaderboardScores` | ◐ `loadEntriesForPlayerScope` on the global, all-time board from rank 1, at most 100 rows: `scope`, `timeScope` and `playerCentered` are ignored; `displayScore` is the raw score and `timestampMillis` is 0; null when the read failed, an empty list when there are no entries |
+| `loadLeaderboardScores` | ◐ `loadEntriesForPlayerScope` on the global, all-time board from rank 1, at most 100 rows: `scope`, `timeScope` and `playerCentered` are ignored; `displayScore` is the raw score and `timestampMillis` is 0; `iconImage` is always null, so `ignoreImages` changes nothing; null when the read failed, an empty list when there are no entries |
 | `getPlayerScore` | ◐ from the local player's row in the top 100; null when the player is not there, where iOS reads the player's own entry and answers 0 when there is none |
 | `showLeaderboards` / `showAchievements` | ✗ fails with `UnimplementedError`: `GKGameCenterViewController` does not exist on watchOS |
 | `showAccessPoint` / `hideAccessPoint` | ✗ fails with `UnimplementedError`: `GKAccessPoint` does not exist on watchOS |
@@ -137,8 +140,12 @@ a case for each member.
 | `getPlayerScoreObject` | ✗ fails with `UnimplementedError`: not implemented yet (`getPlayerScore` gives the local score) |
 | `loadPreviousOccurrence` | ✗ fails with `UnimplementedError`: not implemented yet (`GKLeaderboard.loadPreviousOccurrence`, watchOS 7+, needs new native code) |
 | `player` | ◐ seeded with the live sign-in state for every subscriber, so `GameAuth.isSignedIn` and the `Player` getters of `games_services` work; a later change reaches subscribers when one of the plugin's calls finds it, since the native side pushes nothing; the `PlayerData` has the alias as `displayName` and null elsewhere |
-| `getAuthCode` | ✗ throws `UnimplementedError` when called: a Play Games server code, Android only |
+| `getAuthCode` | ✗ fails with `UnimplementedError`: a Play Games server code, Android only |
 | `getPlayerHiResImage` | ✗ fails with `UnimplementedError`: not implemented yet |
 | `fetchIdentityVerificationSignature` | ✗ fails with `UnimplementedError`: not implemented yet (`fetchItemsForIdentityVerificationSignature`, watchOS 6.5+, needs new native code) |
 | `saveGame` / `loadGame` / `deleteGame` / `getSavedGames` | ✗ fails with `UnimplementedError`: `GKSavedGame` does not exist on watchOS |
 | `showSavedGames` | ✗ fails with `UnimplementedError`: the Play Games saved-games screen, Android only |
+| `showFriendsList` / `viewPlayerProfile` | ✗ fails with `UnimplementedError`: `GKAccessPoint` and `GKGameCenterViewController` do not exist on watchOS |
+| `sendFriendRequest` | ✗ fails with `UnimplementedError`: `presentFriendRequestCreator` does not exist on watchOS |
+| `friendsAccess` / `loadFriends` | ✗ fails with `UnimplementedError`: not implemented yet (`GKLocalPlayer.loadFriendsAuthorizationStatus` and `loadFriends`, watchOS 7.3+, need new native code) |
+| `searchForPlayer` | ✗ fails with `UnimplementedError`: the Play Games player search, Android only |
